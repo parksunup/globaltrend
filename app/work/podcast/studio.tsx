@@ -169,7 +169,10 @@ export default function PodcastStudio(){
   if(submitting.current)return;submitting.current=true;setBusy(true);setError('');
   try{
    const result=await api({action:'prepare',executionMode:'cloud',...selected,autoPublish:true});
-   setNotice(result.job?.phase==='published'?'이 회차는 이미 게시됐습니다.':'제작을 요청했습니다. NotebookLM MCP가 음성을 만들고 완성되면 자동으로 게시합니다.');
+   if(result.job?.phase==='failed'||result.job?.phase==='needs_login'){
+    await api({action:'resumeCloud',jobId:result.job.id});
+    setNotice('기존 회차를 이어서 처리합니다. 이미 만든 음성이 있으면 다시 만들지 않고 가져옵니다.');
+   }else setNotice(result.job?.phase==='published'?'이 회차는 이미 게시됐습니다.':'제작을 요청했습니다. NotebookLM MCP가 음성을 만들고 완성되면 자동으로 게시합니다.');
    await load(true);
   }catch(cause){setError(cause instanceof Error?cause.message:'제작 요청에 실패했습니다.');}
   finally{setBusy(false);submitting.current=false;}

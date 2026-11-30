@@ -23,7 +23,11 @@ export async function GET(request: Request) {
     const episodeIssues=issueBatches.flatMap(result=>result.data??[]);
     const episodes=episodeRows.flatMap(episode=>{const issue=episodeIssues.find(row=>row.issue_key===episode.issue_key);return issue?[{...episode,...issue}]:[];});
     const cloudReady = !!cloud.data?.enabled && cloud.data.status === 'ready' && recentCloudCheck(cloud.data.last_seen_at);
-    return Response.json({stories, jobs:jobs.data ?? [],episodes, cloudReady, cloudStatus:cloud.data?.status??'setup_required', setupRequired:!!jobs.error, canPublish:canPublishFrom(request)}, {headers});
+    const allJobs=jobs.data??[];
+    // Keep the audit rows in the database, but show only the newest failed
+    // attempt when the same source packet was accidentally queued twice.
+    const visibleJobs=allJobs.filter((job,index)=>job.phase!=='failed'||index===allJobs.findIndex(other=>other.phase==='failed'&&other.source_hash===job.source_hash&&other.packet?.weekStart===job.packet?.weekStart));
+    return Response.json({stories, jobs:visibleJobs,episodes, cloudReady, cloudStatus:cloud.data?.status??'setup_required', setupRequired:!!jobs.error, canPublish:canPublishFrom(request)}, {headers});
   } catch (error) {return podcastError(error);}
 }
 export async function POST(request: Request) {
@@ -42,10 +46,21 @@ export async function POST(request: Request) {
       const startDate=typeof weekStart==='string'?new Date(`${weekStart}T00:00:00Z`):null;
       if(typeof weekStart!=='string'||typeof weekEnd!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)||!startDate||Number.isNaN(startDate.valueOf())||startDate.toISOString().slice(0,10)!==weekStart||startDate.getUTCDay()!==1||weekEnd!==new Date(startDate.valueOf()+6*86400000).toISOString().slice(0,10))throw Error('주간호 시작일과 종료일을 확인해 주세요.');
       const previewPacket=makePodcastPacket({issueKey:monthlyWeekIssueKey(weekStart), weekStart, weekEnd, main:stories[0], context:stories.slice(1,1+contextIds.length), brief:briefId ? stories.at(-1) : undefined});
+      const sourceHash = storyHash(stories);
+      // A second click must continue the existing attempt, including a failed
+      // audio download, instead of consuming another issue number.
+      const {data:previous,error:previousError}=await db.from('podcast_production_jobs').select('*')
+        .eq('source_hash',sourceHash).eq('packet->>weekStart',weekStart).neq('phase','cancelled')
+        .order('created_at',{ascending:false}).limit(1).maybeSingle();
+      if(previousError)throw Error('기존 제작 기록을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      if(previous){
+        if(previous.execution_mode!==mode)throw Error('같은 자료로 다른 방식의 제작 기록이 있습니다. 제작 현황을 확인해 주세요.');
+        if(Object.keys(previewPacket).some(key=>key!=='issueKey'&&JSON.stringify(previous.packet[key])!==JSON.stringify(previewPacket[key as keyof typeof previewPacket])))throw Error('같은 자료의 제작 조건이 다릅니다. 제작 현황을 확인해 주세요.');
+        return Response.json({job:previous},{headers});
+      }
       const {data:reservedKey,error:reserveError}=await db.rpc('reserve_weekly_podcast_issue_key',{p_week_start:weekStart});
       if(reserveError||typeof reservedKey!=='string')throw Error('새 팟캐스트 회차를 준비하지 못했습니다. DB 변경 적용 여부를 확인해 주세요.');
       const packet={...previewPacket,issueKey:reservedKey};
-      const sourceHash = storyHash(stories);
       const {data:existing, error:lookupError} = await db.from('podcast_production_jobs').select('*').eq('issue_key',reservedKey).maybeSingle();
       if (lookupError) throw Error('제작 기록을 준비하지 못했습니다. 팟캐스트 DB 변경 적용 여부를 확인해 주세요.');
       if (existing) {

@@ -106,7 +106,16 @@ async def produce(client, cloud, job, clock=time.monotonic, sleep=asyncio.sleep,
             cloud.checkpoint(job, cp, "collecting")
             with tempfile.TemporaryDirectory(prefix="podcast-") as folder:
                 path = Path(folder) / "episode.m4a"
-                await client.artifacts.download_audio(cp["notebook_id"], str(path), artifact_id=cp["artifact_id"])
+                # Download is read-only. NotebookLM can report completion before
+                # the audio bytes are reachable, so retry this same artifact only.
+                for attempt in range(3):
+                    try:
+                        await client.artifacts.download_audio(cp["notebook_id"], str(path), artifact_id=cp["artifact_id"])
+                        break
+                    except Exception as exc:
+                        if auth_failure(exc) or attempt == 2:
+                            raise
+                        await sleep((attempt + 1) * 15)
                 cloud.checkpoint(job, cp, "uploading")
                 cloud.upload(job, path)
             print("One episode saved; publication follows the administrator's selection.")
@@ -131,7 +140,7 @@ def failure_reason(exc):
     """Closed diagnostic codes only. Never emit messages, URLs or responses."""
     if auth_failure(exc):
         return "login_rejected"
-    if getattr(exc, "code", None) in {"RATE_LIMITED", "TIMEOUT", "NETWORK", "SERVER", "MCP_SCHEMA", "MCP_SHAPE"}:
+    if getattr(exc, "code", None) in {"RATE_LIMITED", "TIMEOUT", "NETWORK", "SERVER", "RPC", "NOT_FOUND", "VALIDATION", "MCP", "MCP_SCHEMA", "MCP_SHAPE"}:
         return "mcp_" + exc.code.lower()
     names = {cls.__name__ for cls in type(exc).__mro__}
     if "AuthExtractionError" in names:
@@ -157,8 +166,14 @@ def failure_reason(exc):
 def report_job_failure(cloud, job, exc):
     cp = job.get("cloud_checkpoint", {})
     phase = "blocked" if cp.get("stage") in AMBIGUOUS else "needs_login" if auth_failure(exc) else "failed"
+    stage = cp.get("stage") if cp.get("stage") in {"download", "watch", "notebook_ready", "source_ready", "creating_notebook", "adding_source", "requesting_audio"} else "other"
+    reason = failure_reason(exc)
+    print("Podcast job stopped safely: stage=" + stage + " reason=" + reason)
+    message = ("Google 로그인을 다시 연결해 주세요." if phase == "needs_login" else
+               "음성 생성은 끝났지만 파일을 가져오지 못했습니다. 제작 버튼을 다시 누르면 같은 음성을 이어서 받습니다." if stage == "download" else
+               "제작 상태를 확인해 주세요. 새 음성을 자동으로 만들지 않았습니다.")
     try:
-        cloud.checkpoint(job, cp, phase, "Google 로그인 또는 제작 상태를 확인해 주세요. 자동으로 새 음성을 만들지는 않았습니다.")
+        cloud.checkpoint(job, cp, phase, message)
     except Exception:
         pass
 
