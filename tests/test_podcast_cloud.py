@@ -8,6 +8,7 @@ import os
 import tempfile
 import types
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -249,6 +250,19 @@ class PodcastCloudTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(client.artifacts.download_audio.await_count,3)
         self.assertEqual(cloud.calls[-1][1],'failed')
         self.assertIn('파일을 가져오지 못했습니다',cloud.calls[-1][3] if len(cloud.calls[-1])>3 else '')
+
+    async def test_storage_rejection_is_reported_after_successful_download(self):
+        client=self.client(types.SimpleNamespace(is_complete=True))
+        async def download(nb,path,artifact_id): Path(path).write_bytes(b'fake audio')
+        client.artifacts.download_audio.side_effect=download
+        cloud=Cloud(); j=job({'notebook_id':'nb','source_id':'src','artifact_id':'original','stage':'watch'})
+        cloud.upload=lambda *_: (_ for _ in ()).throw(urllib.error.HTTPError('https://example.invalid',409,'rejected',{},None))
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            await worker.produce(client,cloud,j)
+        worker.report_job_failure(cloud,j,caught.exception)
+        self.assertEqual(j['cloud_checkpoint']['stage'],'upload')
+        self.assertEqual(worker.failure_reason(caught.exception),'cloud_http_409')
+        self.assertIn('사이트 저장 단계',cloud.calls[-1][3])
 
     async def test_next_run_polls_exact_existing_audio_without_regeneration(self):
         client=self.client(types.SimpleNamespace(is_complete=False,is_terminal=False))

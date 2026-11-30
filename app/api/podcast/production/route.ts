@@ -24,9 +24,13 @@ export async function GET(request: Request) {
     const episodes=episodeRows.flatMap(episode=>{const issue=episodeIssues.find(row=>row.issue_key===episode.issue_key);return issue?[{...episode,...issue}]:[];});
     const cloudReady = !!cloud.data?.enabled && cloud.data.status === 'ready' && recentCloudCheck(cloud.data.last_seen_at);
     const allJobs=jobs.data??[];
-    // Keep the audit rows in the database, but show only the newest failed
-    // attempt when the same source packet was accidentally queued twice.
-    const visibleJobs=allJobs.filter((job,index)=>job.phase!=='failed'||index===allJobs.findIndex(other=>other.phase==='failed'&&other.source_hash===job.source_hash&&other.packet?.weekStart===job.packet?.weekStart));
+    // Preserve every attempt in the database, but show the published/ready
+    // edition (or newest attempt) for an identical weekly source packet.
+    const visibleJobs=allJobs.filter(job=>{
+      const same=allJobs.filter(other=>other.source_hash===job.source_hash&&other.packet?.weekStart===job.packet?.weekStart);
+      const preferred=same.find(other=>other.phase==='published'||other.phase==='ready')??same[0];
+      return preferred.id===job.id;
+    });
     return Response.json({stories, jobs:visibleJobs,episodes, cloudReady, cloudStatus:cloud.data?.status??'setup_required', setupRequired:!!jobs.error, canPublish:canPublishFrom(request)}, {headers});
   } catch (error) {return podcastError(error);}
 }

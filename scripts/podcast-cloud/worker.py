@@ -9,6 +9,7 @@ import logging
 import os
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -116,6 +117,7 @@ async def produce(client, cloud, job, clock=time.monotonic, sleep=asyncio.sleep,
                         if auth_failure(exc) or attempt == 2:
                             raise
                         await sleep((attempt + 1) * 15)
+                cp["stage"] = "upload"
                 cloud.checkpoint(job, cp, "uploading")
                 cloud.upload(job, path)
             print("One episode saved; publication follows the administrator's selection.")
@@ -158,6 +160,8 @@ def failure_reason(exc):
             return "access_gate"
     if names & {"TimeoutException", "TimeoutError"}:
         return "timeout"
+    if isinstance(exc, urllib.error.HTTPError):
+        return "cloud_http_" + str(exc.code) if exc.code in {401, 403, 409, 429, 500, 502, 503, 504} else "cloud_http"
     if "HTTPStatusError" in names:
         return "http_status"
     return "unclassified"
@@ -166,10 +170,11 @@ def failure_reason(exc):
 def report_job_failure(cloud, job, exc):
     cp = job.get("cloud_checkpoint", {})
     phase = "blocked" if cp.get("stage") in AMBIGUOUS else "needs_login" if auth_failure(exc) else "failed"
-    stage = cp.get("stage") if cp.get("stage") in {"download", "watch", "notebook_ready", "source_ready", "creating_notebook", "adding_source", "requesting_audio"} else "other"
+    stage = cp.get("stage") if cp.get("stage") in {"download", "upload", "watch", "notebook_ready", "source_ready", "creating_notebook", "adding_source", "requesting_audio"} else "other"
     reason = failure_reason(exc)
     print("Podcast job stopped safely: stage=" + stage + " reason=" + reason)
     message = ("Google 로그인을 다시 연결해 주세요." if phase == "needs_login" else
+               "음성은 만들어졌지만 사이트 저장 단계에서 막혔습니다. 저장 용량과 제작 상태를 확인해 주세요." if stage == "upload" else
                "음성 생성은 끝났지만 파일을 가져오지 못했습니다. 제작 버튼을 다시 누르면 같은 음성을 이어서 받습니다." if stage == "download" else
                "제작 상태를 확인해 주세요. 새 음성을 자동으로 만들지 않았습니다.")
     try:
