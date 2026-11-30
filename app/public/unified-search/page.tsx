@@ -33,7 +33,7 @@ export default async function PublicSearchPage({ searchParams }: {
    <p>{hit.snippet}</p><div className={styles.reasons} aria-label="검색 연결 이유">{hit.reasons.map(reason => <span key={reason}>{reason}</span>)}</div>
    <Link prefetch={false} href={linkFor(hit)}>전체 내용과 조건 확인 →</Link>{hit.document.sourceUrl && <> · <a href={hit.document.sourceUrl} target="_blank" rel="noopener noreferrer">공식 원문 ↗</a></>}
  </article>;
-    return <main className={site.site}><PublicHeader active="/public/unified-search"/>{requested && <UnifiedSearchUsage fingerprint={JSON.stringify([filters.q,filters.countries,filters.topic,filters.from,filters.to,filters.scope,filters.mode])} country={filters.countries.join(',')} topic={filters.topic} period={filters.from || filters.to ? 'custom' : 'all'} resultCount={hits.length}/>}<div className={styles.page}>
+    return <main className={site.site}><PublicHeader active="/public/unified-search"/>{requested && <UnifiedSearchUsage fingerprint={JSON.stringify([filters.q,filters.countries,filters.topic,filters.from,filters.to,filters.scope,filters.mode])} country={filters.countries.join(',')} topic={filters.topic} period={filters.from || filters.to ? 'custom' : 'all'} resultCount={hits.length} query={filters.q}/>}<div className={styles.page}>
   <h1>동향과 법제를 함께 찾아보세요</h1><p>궁금한 질문이나 법률명·조항 번호를 입력해 보세요.</p>
   <form key={back} action="/public/unified-search" method="get" className={styles.form} aria-label="통합 검색">
    <label htmlFor="unified-query">질문 또는 검색어</label><div className={styles.inputRow}><input id="unified-query" type="search" name="q" defaultValue={filters.q} maxLength={300} placeholder="예: 내 개인정보를 이용하려면 꼭 동의를 받아야 하나요?"/><button type="submit">검색</button><Link href="/public/unified-search">초기화</Link></div>

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { publicUsageKeywords } from "../../../../lib/public-usage-keywords";
 
 export const dynamic = "force-dynamic";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -28,6 +29,9 @@ export async function POST(request: Request) {
   if ([itemId, country, topic, period].includes(undefined) || body.resultCount != null && (!Number.isInteger(body.resultCount) || Number(body.resultCount) < 0 || Number(body.resultCount) > 100000))
     return NextResponse.json({ error: "Invalid dimensions" }, { status: 400, headers: responseHeaders });
   if (eventKind === "search" && body.resultCount == null) return NextResponse.json({ error: "Missing result count" }, { status: 400, headers: responseHeaders });
+  if (body.query != null && (eventKind !== 'search' || typeof body.query !== 'string' || body.query.length>200))
+    return NextResponse.json({error:'Invalid search'},{status:400,headers:responseHeaders});
+  const keywords=eventKind==='search'&&typeof body.query==='string'?publicUsageKeywords(body.query):[];
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return NextResponse.json({ error: "Usage unavailable" }, { status: 503, headers: responseHeaders });
   const cookieStore = await cookies();
@@ -37,7 +41,7 @@ export async function POST(request: Request) {
   const { error } = await db.from("public_usage_events").insert({
     event_id: body.eventId, visitor_id: visitorId, event_kind: eventKind, page_path: path,
     item_id: itemId, filter_country: country, filter_topic: topic, filter_period: period,
-    result_count: body.resultCount ?? null,
+    result_count: body.resultCount ?? null, search_keywords: keywords,
   });
   if (error && error.code !== "23505") return NextResponse.json({ error: "Usage unavailable" }, { status: 503, headers: responseHeaders });
   const response = new NextResponse(null, { status: 204, headers: responseHeaders });

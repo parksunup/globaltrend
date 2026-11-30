@@ -39,7 +39,7 @@ export default function TrendSearch({ filters, result, loadError }: {
     const key = JSON.stringify([filters.q, filters.country, filters.topic, filters.period, filters.from, filters.to, filters.mode]);
     if (lastSearch.current === key) return;
     lastSearch.current = key;
-    recordPublicUsage("search", {path:"/public/search",country:selectedTrendCountries(filters.country).join(","),topic:filters.topic,period:filters.period==='직접 설정'?'custom':filters.period,resultCount:total});
+    recordPublicUsage("search", {path:"/public/search",country:selectedTrendCountries(filters.country).join(","),topic:filters.topic,period:filters.period==='직접 설정'?'custom':filters.period,resultCount:total,query:filters.q});
   }, [filters.q, filters.country, filters.topic, filters.period, filters.from, filters.to, filters.mode, filters.restore, total, loadError]);
   useEffect(() => {
     if (filters.restore !== "1") return;
