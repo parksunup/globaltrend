@@ -195,7 +195,7 @@ class Cloud:
     def __init__(self):
         self.calls = []
     def checkpoint(self, job, cp, phase, message=''):
-        self.calls.append(('checkpoint', phase, dict(cp)))
+        self.calls.append(('checkpoint', phase, dict(cp), message))
         job['cloud_checkpoint'] = dict(cp)
     def call(self, action, job):
         self.calls.append((action,))
@@ -224,6 +224,31 @@ class PodcastCloudTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(cloud.calls[-1],('complete',))
         self.assertEqual(client.artifacts.generate_audio.await_args.kwargs['language'],'ko')
         self.assertEqual(client.artifacts.generate_audio.await_args.kwargs['source_ids'],['src'])
+
+    async def test_download_retries_same_completed_artifact_without_new_generation(self):
+        client=self.client(types.SimpleNamespace(is_complete=True))
+        calls=[]
+        async def download(nb,path,artifact_id):
+            calls.append((nb,artifact_id))
+            if len(calls)<3: raise notebook_mcp.MCPToolFailure('NOT_FOUND')
+            Path(path).write_bytes(b'fake audio')
+        client.artifacts.download_audio.side_effect=download
+        cloud=Cloud()
+        await worker.produce(client,cloud,job({'notebook_id':'nb','source_id':'src','artifact_id':'original','stage':'watch'}),sleep=AsyncMock())
+        self.assertEqual(calls,[('nb','original')]*3)
+        client.artifacts.generate_audio.assert_not_awaited()
+        self.assertEqual(cloud.calls[-1],('complete',))
+
+    async def test_download_failure_reports_download_not_login(self):
+        client=self.client(types.SimpleNamespace(is_complete=True))
+        client.artifacts.download_audio.side_effect=notebook_mcp.MCPToolFailure('NETWORK')
+        cloud=Cloud(); j=job({'notebook_id':'nb','source_id':'src','artifact_id':'original','stage':'watch'})
+        with self.assertRaises(notebook_mcp.MCPToolFailure) as caught:
+            await worker.produce(client,cloud,j,sleep=AsyncMock())
+        worker.report_job_failure(cloud,j,caught.exception)
+        self.assertEqual(client.artifacts.download_audio.await_count,3)
+        self.assertEqual(cloud.calls[-1][1],'failed')
+        self.assertIn('파일을 가져오지 못했습니다',cloud.calls[-1][3] if len(cloud.calls[-1])>3 else '')
 
     async def test_next_run_polls_exact_existing_audio_without_regeneration(self):
         client=self.client(types.SimpleNamespace(is_complete=False,is_terminal=False))
