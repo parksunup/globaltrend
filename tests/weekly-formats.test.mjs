@@ -26,6 +26,6 @@ test('written weekly issues render text and do not query or require podcast audi
  const podcast=readFileSync(new URL('../app/public/weekly/podcast/page.tsx',import.meta.url),'utf8');
  assert.match(written,/<WeeklyFormats active="written"/);assert.match(podcast,/<WeeklyFormats active="podcast"/);
  assert.match(written,/detailed_summary_ko/);assert.doesNotMatch(written,/\.from\("weekly_podcast_episodes"\)|<audio/);
- assert.match(podcast,/<audio controls/);assert.doesNotMatch(written,/그 주에 발행된 팟캐스트를 호별로 모아/);
+ assert.match(podcast,/<audio\b[^>]*\bcontrols/);assert.doesNotMatch(written,/그 주에 발행된 팟캐스트를 호별로 모아/);
  assert.doesNotMatch(written+podcast,/서면/);
 });

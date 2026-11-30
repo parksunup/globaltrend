@@ -11,6 +11,7 @@ import guideCatalog from "../../../data/business-readiness/guides-content.json";
 import { downloadAssessmentDocx } from "../../../lib/business-readiness/assessment-report";
 import styles from "./business-readiness.module.css";
 import MarkdownContent from "./markdown-content";
+import { recordPublicUsage } from "../../../lib/public-usage-client";
 
 type Answer = "ready" | "partial" | "not_started" | "unknown" | "not_applicable";
 type Question = { id: string; category: string; question: string; helpText: string; sourceNote: string; sourceUrl?: string; jurisdiction: string };
@@ -241,7 +242,7 @@ export default function BusinessReadinessFlow() {
       </label>)}</div>
       <div className={styles.controls}>
         <span className={styles.selectionCount}>{selected.length}개 지역 · 질문 {selectedQuestions}개</span>
-        <button type="button" className={styles.primary} disabled={!selected.length} onClick={() => { setIndex(0); setStarted(true); }}>점검 시작 <span aria-hidden="true">→</span></button>
+        <button type="button" className={styles.primary} disabled={!selected.length} onClick={() => { recordPublicUsage("assessment_start", {path:"/public/business-readiness"}); setIndex(0); setStarted(true); }}>점검 시작 <span aria-hidden="true">→</span></button>
       </div>
     </section>;
   }
@@ -271,7 +272,7 @@ export default function BusinessReadinessFlow() {
       <button type="button" className={styles.secondary} disabled={index === 0} onClick={() => setIndex((current) => Math.max(current - 1, 0))}>이전</button>
       {index < questions.length - 1
         ? <button type="button" className={styles.primary} disabled={!value} onClick={() => setIndex((current) => current + 1)}>다음 <span aria-hidden="true">→</span></button>
-        : <button type="button" className={styles.primary} disabled={!value} onClick={() => setShowResult(true)}>결과 보기</button>}
+        : <button type="button" className={styles.primary} disabled={!value} onClick={() => {recordPublicUsage("assessment_complete", {path:"/public/business-readiness"});setShowResult(true);}}>결과 보기</button>}
     </div>
     <p className={styles.dataNote}>잘 모르겠으면 ‘잘 모르겠어요’를 골라 주세요. 이 답변 하나만으로 위반이라고 판단하지 않습니다.</p>
   </section>;

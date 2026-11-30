@@ -9,6 +9,8 @@ import {podcastDisplayTitle} from '../../../../lib/public-podcast';
 import {readAllPages} from '../../../../lib/read-all-pages';
 import {formatMonthlyWeek,podcastEditionNumber} from '../../../../lib/weekly-label';
 import {PODCAST_BRAND} from '../../../../lib/podcast-brand';
+import PodcastUsage from './podcast-usage';
+import IssueUsage from '../issue-usage';
 
 export const dynamic = "force-dynamic";
 
@@ -66,11 +68,11 @@ export default async function PublishedPodcastsPage({searchParams}:{searchParams
       {listError ? schemaNotReady
         ? <div className={styles.weeklyEmpty}><strong>팟캐스트 공개를 준비하고 있습니다</strong><p>게시 기능을 배포한 뒤 팟캐스트를 들으실 수 있습니다.</p></div>
         : <p role="alert">팟캐스트 목록을 불러오지 못했습니다. 잠시 후 다시 이용해 주세요.</p>
-        : selected&&selectedIssue ? <article key={selected.issue_key} className={podcastStyles.card}>
+        : selected&&selectedIssue ? <article key={selected.issue_key} className={podcastStyles.card}><IssueUsage issueKey={selected.issue_key} podcast/>
           <p className={styles.overline}>{formatMonthlyWeek(selectedIssue.week_start)}-{podcastEditionNumber(selected.issue_key)} · {selectedIssue.week_start}–{selectedIssue.week_end}</p>
           <h2>{podcastDisplayTitle(selectedIssue.title)}</h2>
           {selectedIssue.description ? <p>{selectedIssue.description}</p> : null}
-          {audio?.signedUrl&&!audioError ? <audio controls preload="none" className={podcastStyles.audio}><source src={audio.signedUrl} type={selected.audio_mime_type} />브라우저에서 오디오를 재생할 수 없습니다.</audio> : <p role="alert">오디오를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</p>}
+          {audio?.signedUrl&&!audioError ? <><audio data-public-podcast controls preload="none" className={podcastStyles.audio}><source src={audio.signedUrl} type={selected.audio_mime_type} />브라우저에서 오디오를 재생할 수 없습니다.</audio><PodcastUsage issueKey={selected.issue_key}/></> : <p role="alert">오디오를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</p>}
           <h3>이번 호에 포함된 동향</h3>
           {linksError||reportsError ? <p role="alert">포함된 동향 목록을 불러오지 못했습니다.</p> :
             <ul>{(links??[]).map(link=>reportMap.get(link.report_id)).filter((report):report is NonNullable<typeof report>=>Boolean(report)).map(report=><li key={report.id}><Link href={`/public/trends/${report.id}`}>{report.title_ko}</Link>{report.one_line_summary_ko ? <p>{report.one_line_summary_ko}</p> : null}</li>)}</ul>}

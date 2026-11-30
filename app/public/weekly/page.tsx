@@ -5,6 +5,7 @@ import styles from '../public.module.css';
 import WeeklyFormats from './weekly-formats';
 import WrittenWeeklyReport from './written-weekly-report';
 import WeeklyIssuePicker from './weekly-issue-picker';
+import IssueUsage from './issue-usage';
 import {readAllPages} from '../../../lib/read-all-pages';
 
 export const dynamic='force-dynamic';
@@ -35,7 +36,7 @@ export default async function WeeklyPage({searchParams}:{searchParams:Promise<{i
    <div className={styles.searchIntro}><p className={styles.overline}>WEEKLY BRIEFING</p><h1>주간 동향</h1><p>작업실에서 선정해 공개한 해외 개인정보 보호 동향을 읽어보세요.</p></div>
    <WeeklyFormats active="written"/>
    {ready&&<WeeklyIssuePicker issues={issues} selectedKey={selected?.issue_key??''} basePath="/public/weekly" label="공개된 주간 동향 호 선택"/>}
-   {ready&&selected?<WrittenWeeklyReport issue={selected} reports={(links??[]).map(link=>byId.get(link.report_id)).filter((report):report is NonNullable<typeof report>=>Boolean(report))}/>:null}
+   {ready&&selected?<><IssueUsage issueKey={selected.issue_key}/><WrittenWeeklyReport issue={selected} reports={(links??[]).map(link=>byId.get(link.report_id)).filter((report):report is NonNullable<typeof report>=>Boolean(report))}/></>:null}
    {!ready?<p role="alert">주간 동향을 불러오지 못했습니다. 잠시 후 다시 이용해 주세요.</p>:null}
    {ready&&!issues.length?<div className={styles.weeklyEmpty}><strong>아직 공개된 주간 동향이 없습니다</strong><p>작업실에서 선정하고 공개한 주간 동향이 이곳에 표시됩니다. 팟캐스트는 별도 메뉴에서 들으실 수 있습니다.</p><Link href="/public/search">동향 검색하기 →</Link></div>:null}
   </section>

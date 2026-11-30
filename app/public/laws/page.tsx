@@ -3,6 +3,7 @@ import { type LegalArticlePreview } from "../../../lib/legal-translation-review"
 import { citedLegalPreview } from "../../../lib/legal-release";
 import { loadPublicLegal, loadPublishedLegalForSearch } from "../../../lib/public-legal";
 import { publicSubmissionPreviewEnabled } from "../../../lib/public-submission-preview";
+import LawCompareUsage from "./law-compare-usage";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export default async function PublicLawComparePage({ searchParams }: { searchPar
       }
     }
   }
-  return <PublicLawCompare
+  return <>{view==='compare'&&<LawCompareUsage countries={countries??''}/>}<PublicLawCompare
     cells={cells}
     instruments={instruments}
     translations={translations.map(({ id, jurisdiction, title, officialName, version, reviewStatus, articleCount, officialUrl }) => ({ id, jurisdiction, title, officialName, version, reviewStatus, articleCount, officialUrl }))}
@@ -36,6 +37,6 @@ export default async function PublicLawComparePage({ searchParams }: { searchPar
     initialView={view === "compare" ? "compare" : "full"}
     initialSelected={countries?.split(",").filter(Boolean)}
     initialCriterion={criterion}
-  />;
+  /></>;
 }
 

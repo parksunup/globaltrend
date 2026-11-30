@@ -57,7 +57,7 @@ test('trend filter changes accumulate while the previous server navigation is pe
  let optimistic;
  const urls=[];
  const Component=loader({
-  react:{...React,useState:initial=>[initial,()=>{}],useEffect:()=>{},useTransition:()=>[true,action=>action()],useOptimistic:initial=>[optimistic??initial,value=>{optimistic=value;}]},
+  react:{...React,useState:initial=>[initial,()=>{}],useRef:initial=>({current:initial}),useEffect:()=>{},useTransition:()=>[true,action=>action()],useOptimistic:initial=>[optimistic??initial,value=>{optimistic=value;}]},
   'next/navigation':{useRouter:()=>({push:url=>urls.push(url)})},
  })('app/public/trend-search.tsx').default;
  const props={filters:{page:'3',restore:'1'},loadError:false,result:{stories:[],total:0,hasCatalog:true,page:3,pageCount:3,countryOptions:[{label:'일본',codes:['JP']},{label:'중국',codes:['CN']}]}};
@@ -104,7 +104,7 @@ test('search links keep published snapshots through comparison and article navig
  const mocks={'../../../lib/public-legal':{loadPublishedLegalForSearch:async()=>{publishedCalls++;return {cells:[],documents:[],instruments:[]};},loadPublicLegal:async()=>{throw Error('must not use Preview working copy');}},'../../../lib/public-submission-preview':{publicSubmissionPreviewEnabled:()=>true},'../../../lib/legal-release':{},'./public-law-compare':{default:()=>null,__esModule:true}};
  const page=loader(mocks)('app/public/laws/page.tsx').default;
  const element=await page({searchParams:Promise.resolve({published:'1',back:'/public/unified-search?q=GDPR',view:'compare'})});
- assert.equal(publishedCalls,1);assert.equal(element.props.publishedOnly,true);assert.equal(element.props.draftMode,false);assert.equal(element.props.searchReturnTo,'/public/unified-search?q=GDPR');
+ const comparison=React.Children.toArray(element.props.children).at(-1);assert.equal(publishedCalls,1);assert.equal(comparison.props.publishedOnly,true);assert.equal(comparison.props.draftMode,false);assert.equal(comparison.props.searchReturnTo,'/public/unified-search?q=GDPR');
  const textPage=loader({'next/navigation':{notFound:()=>{throw Error('not found');}},'../../../../lib/public-legal':{loadPublishedLegalForSearch:async()=>{publishedCalls++;return {documents:[{id:'gdpr'}]};},loadPublicLegal:async()=>{throw Error('must not use Preview working copy');}},'../../public-navigation':{PublicHeader:()=>null,PublicFooter:()=>null},'../public-law-reader':{default:()=>null,__esModule:true}})('app/public/laws/[lawId]/page.tsx').default;
  await textPage({params:Promise.resolve({lawId:'gdpr'}),searchParams:Promise.resolve({back:'/public/laws?view=compare&published=1'})});
  assert.equal(publishedCalls,2);

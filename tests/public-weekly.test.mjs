@@ -42,7 +42,7 @@ test('home podcast player renders the monthly issue and edition label',()=>{
  const playerSource=fs.readFileSync(new URL('../app/public/home-podcast-player.tsx',import.meta.url),'utf8');
  const playerCode=ts.transpileModule(playerSource,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText;
  const player={exports:{}};
- new Function('require','module','exports',playerCode)(name=>name.endsWith('.css')?new Proxy({},{get:(_,key)=>key==='__esModule'?false:String(key)}):name==='next/link'?({href,children})=>React.createElement('a',{href},children):name.includes('weekly-label')?require('../lib/weekly-label.ts'):name.includes('podcast-brand')?require('../lib/podcast-brand.ts'):require(name),player,player.exports);
+ new Function('require','module','exports',playerCode)(name=>name.endsWith('.css')?new Proxy({},{get:(_,key)=>key==='__esModule'?false:String(key)}):name==='next/link'?({href,children})=>React.createElement('a',{href},children):name.includes('weekly-label')?require('../lib/weekly-label.ts'):name.includes('podcast-brand')?require('../lib/podcast-brand.ts'):name.includes('public-usage-client')?{recordPublicUsage:()=>{}}:require(name),player,player.exports);
  const html=renderToStaticMarkup(React.createElement(player.exports.default,{podcast:{issueKey:'2026-10-W1-2',title:'주제',description:'소개',start:'2026-10-05',end:'2026-10-11',audioUrl:'https://audio.example.test/file',mime:'audio/mp4'}}));
  assert.ok(html.includes('2026년 10월 1주-2'));
  assert.ok(!html.includes('2026-10-W1-2'));

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./public.module.css";
 import { publicTopics } from "../../lib/public-topics";
 import { selectedTrendCountries } from "../../lib/trend-country-filters";
+import { recordPublicUsage } from "../../lib/public-usage-client";
 import { allowedPeriods, trendSearchHref, type searchTrendPage, type TrendSearchFilters } from "../../lib/trend-search-page";
 
 export default function TrendSearch({ filters, result, loadError }: {
@@ -19,6 +20,7 @@ export default function TrendSearch({ filters, result, loadError }: {
   const [query, setQuery] = useState(filters.q ?? "");
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const lastSearch = useRef("");
   const {stories: results, countryOptions, total, page, pageCount, hasCatalog} = result;
   const mode = pendingFilters.mode === "concept" ? "concept" : "keyword";
   const countries = selectedTrendCountries(pendingFilters.country);
@@ -32,6 +34,13 @@ export default function TrendSearch({ filters, result, loadError }: {
   const returnTo = trendSearchHref({...filters, page: String(page), restore: "1"});
 
   useEffect(() => { setQuery(filters.q ?? ""); }, [filters.q]);
+  useEffect(() => {
+    if (loadError || filters.restore === "1" || !(filters.q?.trim() || filters.country || filters.topic || filters.period && filters.period !== '전체' || filters.from || filters.to)) return;
+    const key = JSON.stringify([filters.q, filters.country, filters.topic, filters.period, filters.from, filters.to, filters.mode]);
+    if (lastSearch.current === key) return;
+    lastSearch.current = key;
+    recordPublicUsage("search", {path:"/public/search",country:selectedTrendCountries(filters.country).join(","),topic:filters.topic,period:filters.period==='직접 설정'?'custom':filters.period,resultCount:total,query:filters.q});
+  }, [filters.q, filters.country, filters.topic, filters.period, filters.from, filters.to, filters.mode, filters.restore, total, loadError]);
   useEffect(() => {
     if (filters.restore !== "1") return;
     try {
