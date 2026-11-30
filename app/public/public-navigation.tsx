@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import styles from "./public.module.css";
 import { usePublicTheme } from "./public-theme";
 
@@ -8,10 +8,6 @@ const entries = [["/public", "Main"], ["/public/weekly", "주간 동향"], ["/pu
 export function PublicHeader({ active }: { active: string }) {
   const { theme, toggleTheme } = usePublicTheme();
   const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => {
-    if (active === "/public") return;
-    fetch("/api/public/visitors", { method: "POST", cache: "no-store" }).catch(() => {});
-  }, [active]);
   return <header className={styles.header}>
     <Link className={styles.brand} href="/public" aria-label="국제요정 홈" onClick={() => setMenuOpen(false)}><span className={styles.brandText}>국제<span>요정</span></span><small className={styles.brandTagline}>세계의 개인정보 보호 동향을 한눈에</small></Link>
     <div className={styles.mobileHeaderActions}>

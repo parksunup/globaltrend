@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PublicFooter, PublicHeader } from "../public-navigation";
 import styles from "./download.module.css";
+import DownloadUsage from "./download-usage";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -36,7 +37,7 @@ export default async function BusinessAdvisorDownloadPage() {
   const hasInstaller = assets.some(asset => asset.name === "InternationalFairyCounselorSetup.exe");
   const version = release?.tag_name.replace(/^business-advisor-v/, "") ?? "";
   return <main className={styles.site}>
-    <PublicHeader active="/public/business-advisor-download" />
+    <PublicHeader active="/public/business-advisor-download" /><DownloadUsage />
     <section className={styles.hero}>
       <p className={styles.kicker}>GLOBALTREND · AI ADVISOR</p>
       <h1>국제요정 상담소</h1>
@@ -52,7 +53,7 @@ export default async function BusinessAdvisorDownloadPage() {
         <p className={styles.status}>최신 공개 버전 · {version}</p>
         <h2>국제요정 상담소 · {version}</h2>
         <p>{hasInstaller ? "Windows 64비트용 설치 파일입니다. 설치를 마친 뒤 자가진단 결과의 상담 버튼을 누르면 앱이 열립니다." : "현재 공개된 버전은 단일 실행 파일입니다. 자가진단 결과에서 앱으로 바로 연결하는 기능을 사용하려면 설치 버전이 공개될 때까지 기다려 주세요."} 출시 노트와 변경 사항은 GitHub에서 확인할 수 있습니다.</p>
-        <div className={styles.assets}>{assets.map(asset => <a className={styles.download} key={asset.name} href={asset.browser_download_url}>
+        <div className={styles.assets}>{assets.map(asset => <a data-advisor-download className={styles.download} key={asset.name} href={asset.browser_download_url}>
           <span><strong>국제요정 상담소 다운로드</strong><small>{asset.name} · {formatSize(asset.size)}</small></span><b aria-hidden="true">↓</b>
         </a>)}</div>
         <a className={styles.releaseLink} href={release.html_url} target="_blank" rel="noreferrer">버전 정보와 변경 내역 보기 ↗</a>
